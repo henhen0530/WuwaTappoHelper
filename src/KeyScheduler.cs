@@ -18,6 +18,8 @@ namespace TappoHelper
         private volatile bool _stop;
         private volatile bool _enabled;
         private int _intervalMs = 1000;
+        // 键鼠活动时的降速档：约每 1.5 秒一次，保留少量连按让桌宠保持动作，同时尽量不抢按键
+        private const int ActiveIntervalMs = 1500;
         private long _count;
 
         public KeyScheduler(Action<long> progress, InputActivity activity)
@@ -89,22 +91,16 @@ namespace TappoHelper
                     int interval = _intervalMs;
                     if (_enabled && interval > 0)
                     {
-                        if (_activity != null && _activity.IsUserTyping)
+                        bool userActive = _activity != null && _activity.IsUserTyping;
+                        int effInterval = userActive ? Math.Max(interval, ActiveIntervalMs) : interval;
+                        if (userActive != _pausedLogged)
                         {
-                            if (!_pausedLogged)
-                            {
-                                _pausedLogged = true;
-                                Log.Info("检测到键鼠操作，安全连按已暂停");
-                            }
-                            Thread.Sleep(40);
-                            next = watch.Elapsed.TotalMilliseconds;
-                            continue;
+                            _pausedLogged = userActive;
+                            Log.Info(userActive
+                                ? "检测到键鼠操作，连按降速为每 1.5 秒一次（避免抢按键，桌宠仍会保持动作）"
+                                : "键鼠已空闲，连按恢复设定速度");
                         }
-                        if (_pausedLogged)
-                        {
-                            _pausedLogged = false;
-                            Log.Info("键鼠已空闲，安全连按已恢复");
-                        }
+                        interval = effInterval;
                         bool sent;
                         try { sent = NativeMethods.PressF15(); }
                         catch { sent = false; }

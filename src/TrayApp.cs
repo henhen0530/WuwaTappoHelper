@@ -86,7 +86,7 @@ namespace TappoHelper
             customSpeed.Click += delegate { ShowSettings(); };
             _f15SpeedItem.DropDownItems.Add(customSpeed);
 
-            _pauseItem = new ToolStripMenuItem("安全连按（仅键鼠空闲时连按）");
+            _pauseItem = new ToolStripMenuItem("安全连按（键鼠活动时自动降速）");
             _pauseItem.Checked = _config.pause_while_typing;
             _pauseItem.Click += delegate { TogglePauseWhileTyping(); };
 
@@ -195,7 +195,7 @@ namespace TappoHelper
             _pauseItem.Checked = _config.pause_while_typing;
             _config.Save();
             ApplyTimers();
-            SetStatus(_config.pause_while_typing ? "安全连按已开启（键鼠空闲时才连按）" : "安全连按已关闭（持续连按，可能与键鼠输入冲突）");
+            SetStatus(_config.pause_while_typing ? "安全连按已开启（键鼠活动时自动降速）" : "安全连按已关闭（持续连按，可能与键鼠输入冲突）");
             Log.Info("安全连按: " + (_config.pause_while_typing ? "开启" : "关闭"));
             if (!_config.pause_while_typing)
             {
