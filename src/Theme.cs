@@ -73,7 +73,7 @@ namespace TappoHelper
                 Danger = Color.FromArgb(255, 224, 103, 127);
 
                 CardShadow = Color.FromArgb(90, 0, 0, 0);
-                ToggleOff = Color.FromArgb(255, 58, 28, 40);
+                ToggleOff = Color.FromArgb(255, 74, 35, 52);
 
                 MenuBg = Color.FromArgb(255, 28, 15, 22);
                 MenuBorder = Color.FromArgb(255, 74, 36, 52);
@@ -97,8 +97,8 @@ namespace TappoHelper
                 SecondaryBgHover = Color.FromArgb(255, 46, 22, 34);
                 SecondaryEdge = Color.FromArgb(255, 74, 36, 52);
 
-                ToggleTrackBorder = Color.FromArgb(90, 0, 0, 0);
-                ToggleOffHover = Color.FromArgb(255, 74, 36, 52);
+                ToggleTrackBorder = Color.FromArgb(140, 226, 120, 140);
+                ToggleOffHover = Color.FromArgb(255, 92, 44, 64);
                 ToggleKnob = Color.FromArgb(255, 244, 233, 234);
                 ToggleKnobEdge = Color.FromArgb(70, 0, 0, 0);
                 FocusRing = Color.FromArgb(200, 226, 75, 101);

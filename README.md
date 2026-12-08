@@ -5,10 +5,10 @@
 [![license](https://img.shields.io/github/license/henhen0530/WuwaTappoHelper)](LICENSE)
 
 > **Unofficial** local enhancement tool for the **Wuwa Tappo** desktop pet (Wuthering Waves).
-> F15 auto-key + fully automatic chest claiming + two switchable UI themes (Tappo warm / Phrolova gothic).
-> Windows 10/11, single ~470 KB exe, no runtime needed. Not affiliated with Kuro Games or Irox.
+> F15 auto-key + fully automatic chest claiming + auto 10-to-1 synthesis + two switchable UI themes.
+> Windows 10/11, single ~480 KB exe, no runtime needed. Not affiliated with Kuro Games or Irox.
 
-给官方桌宠 **Wuwa Tappo（鸣潮桌宠）** 用的本地增强小工具（**非官方项目**），提供两个功能：
+给官方桌宠 **Wuwa Tappo（鸣潮桌宠）** 用的本地增强小工具，提供两个功能：
 
 1. **F15 自动连按**：按设定速度持续模拟按下 `F15` 键，让桌宠持续累计「字符数」。
    - 速度可调：**1 ~ 100 次/秒**，托盘菜单可快速切换，也可以在设置里精确调整。
@@ -89,6 +89,8 @@
 - 勾选/取消 **F15 自动连按**
 - **F15 连按速度** → 快速切换速度档位
 - **安全连按（键鼠活动时自动降速）**
+- **自动合成（十合一）**（可勾选开关）
+- **立即合成一次**
 
 - **立即检测宝箱**（手动触发一次）
 - **修复 / 重启 Tappo 连接**
@@ -219,9 +221,24 @@ build.ps1             一键构建脚本
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-生成 `WuwaTappoHelper.exe`（约 478KB，内含多尺寸图标）。
+生成 `WuwaTappoHelper.exe`（约 494KB，内含多尺寸图标）。
 
 ## 更新记录
+
+### v1.7.1
+- 自动合成的检测时机改为：**每次宝箱领取成功后检测一次**（替代原来的每 5 分钟定时检查）
+- 开关、托盘「立即合成一次」保持不变；仍未开启或材料不足时静默跳过
+- 版本号 1.7.1
+
+### v1.7.0
+- 新增**自动合成（十合一）**功能，默认关闭、可自主开关：
+  - 对应 Tappo「功能面板 → 合成 → 升阶合成」：每 10 个相同稀有度、同品类收集物，随机合成 1 个更高一级的收集物
+  - 开启后每 5 分钟自动检查一次：先用「一键选择」，够 10 个就自动点「合成」并处理结果弹窗，
+    循环直到材料不足；材料不够时静默跳过
+  - 开关入口：托盘右键 →「自动合成（十合一）」；设置 → 通用设置 → 自动合成；另有托盘「立即合成一次」
+  - 自动合成只在 Tappo 已连接时执行，不会主动重启 Tappo 打断游戏
+- 新增配置项 `auto_synthesize_enabled`（默认 false，config_version 4）
+- 版本号 1.7.0
 
 ### v1.6.3
 - 分发包不再携带作者本机的 `config.json`，避免别人安装后看到 `E:\WuwaTappo\...` 或者继承作者的
@@ -319,7 +336,6 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 ### v1.0.0
 - 首个版本：F15 自动连按、宝箱自动检测领取、托盘常驻、开机自启
-
 ## 免责声明
 
 - 本项目是**个人开发的第三方非官方工具**，与库洛游戏（Kuro Games）、Irox Games 及 Wuwa Tappo 官方无关。

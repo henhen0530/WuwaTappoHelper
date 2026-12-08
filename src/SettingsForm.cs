@@ -56,6 +56,7 @@ namespace TappoHelper
         private RoundedButton _fixButton;
         private RoundedButton _restoreButton;
         private ToggleSwitch _autoStartToggle;
+        private ToggleSwitch _synthToggle;
         private PillButton _themeTappoPill;
         private PillButton _themePhrolovaPill;
 
@@ -500,26 +501,33 @@ namespace TappoHelper
                 Theme.FontSmall, new Rectangle(left, top + 82, 540, 22), Theme.BrownSub,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
+            TextRenderer.DrawText(g, "自动合成（十合一）", Theme.FontBody,
+                new Rectangle(left, top + 120, 260, 26), Theme.Brown,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, "每次领取宝箱成功后检测：10 个相同稀有度、同品类收集物自动合成 1 个更高一级的",
+                Theme.FontSmall, new Rectangle(left, top + 148, 540, 22), Theme.BrownSub,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+
             TextRenderer.DrawText(g, "界面风格", Theme.FontBody,
-                new Rectangle(left, top + 120, 120, 26), Theme.Brown,
+                new Rectangle(left, top + 186, 120, 26), Theme.Brown,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, "随时切换，功能不变", Theme.FontSmall,
-                new Rectangle(left + 92, top + 122, 180, 24), Theme.BrownSub,
+                new Rectangle(left + 92, top + 188, 180, 24), Theme.BrownSub,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
             string exe = string.IsNullOrEmpty(_detectedExe) ? "（未检测到）" : _detectedExe;
             TextRenderer.DrawText(g, "版本：" + VersionText(), Theme.FontSmall,
-                new Rectangle(left, top + 176, 540, 22), Theme.BrownSub,
+                new Rectangle(left, top + 242, 540, 22), Theme.BrownSub,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, "Tappo 路径：" + exe, Theme.FontSmall,
-                new Rectangle(left, top + 202, 540, 22), Theme.BrownSub,
+                new Rectangle(left, top + 266, 540, 22), Theme.BrownSub,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, "配置文件：" + _config.ConfigPath, Theme.FontSmall,
-                new Rectangle(left, top + 228, 522, 22), Theme.BrownSub,
+                new Rectangle(left, top + 290, 522, 22), Theme.BrownSub,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
 
             TextRenderer.DrawText(g, "本工具是第三方本地自动化工具，与库洛游戏官方无关，请自行评估使用风险。",
-                Theme.FontSmall, new Rectangle(left, top + 282, 540, 22), Theme.HintText,
+                Theme.FontSmall, new Rectangle(left, top + 318, 540, 22), Theme.HintText,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
         private static void DrawStatusLine(Graphics g, Point origin, string text, Color dotColor)
@@ -618,16 +626,21 @@ namespace TappoHelper
             _autoStartToggle.Bounds = new Rectangle(782, 186, 54, 30);
             Controls.Add(_autoStartToggle);
 
+            _synthToggle = new ToggleSwitch();
+            _synthToggle.AccessibleName = "自动合成（十合一）";
+            _synthToggle.Bounds = new Rectangle(782, 250, 54, 30);
+            Controls.Add(_synthToggle);
+
             // page 2: UI theme switch (旧版 Tappo / 新版 弗洛洛)
             _themeTappoPill = new PillButton();
             _themeTappoPill.Text = "旧版 · 暖棕";
-            _themeTappoPill.Bounds = new Rectangle(592, 242, 112, 36);
+            _themeTappoPill.Bounds = new Rectangle(592, 308, 112, 36);
             _themeTappoPill.Click += delegate { PreviewTheme(UiTheme.Tappo); };
             Controls.Add(_themeTappoPill);
 
             _themePhrolovaPill = new PillButton();
             _themePhrolovaPill.Text = "新版 · 彼岸花";
-            _themePhrolovaPill.Bounds = new Rectangle(712, 242, 128, 36);
+            _themePhrolovaPill.Bounds = new Rectangle(712, 308, 128, 36);
             _themePhrolovaPill.Click += delegate { PreviewTheme(UiTheme.Phrolova); };
             Controls.Add(_themePhrolovaPill);
         }
@@ -646,6 +659,7 @@ namespace TappoHelper
             _fixButton.Visible = p1;
             _restoreButton.Visible = p1;
             _autoStartToggle.Visible = p2;
+            if (_synthToggle != null) _synthToggle.Visible = p2;
             if (_themeTappoPill != null) _themeTappoPill.Visible = p2;
             if (_themePhrolovaPill != null) _themePhrolovaPill.Visible = p2;
             ActiveControl = null;
@@ -674,6 +688,7 @@ namespace TappoHelper
 
             try { _autoStartToggle.Checked = AutostartManager.IsEnabled(); }
             catch { _autoStartToggle.Checked = _config.autostart; }
+            _synthToggle.Checked = _config.auto_synthesize_enabled;
             UpdateThemePills();
         }
 
@@ -710,6 +725,7 @@ namespace TappoHelper
             if (int.TryParse(_portBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out port))
                 _config.debug_port = port;
             _config.autostart = _autoStartToggle.Checked;
+            _config.auto_synthesize_enabled = _synthToggle.Checked;
             _config.ui_theme = Theme.ThemeId;
             _config.Normalize();
         }

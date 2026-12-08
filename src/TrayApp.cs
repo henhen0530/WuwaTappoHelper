@@ -24,6 +24,8 @@ namespace TappoHelper
         private readonly ToolStripMenuItem _themeTappoItem;
         private readonly ToolStripMenuItem _themePhrolovaItem;
         private readonly ToolStripMenuItem _checkNowItem;
+        private readonly ToolStripMenuItem _synthItem;
+        private readonly ToolStripMenuItem _synthNowItem;
         private readonly ToolStripMenuItem _repairItem;
         private readonly ToolStripMenuItem _settingsItem;
         private readonly ToolStripMenuItem _logItem;
@@ -35,6 +37,7 @@ namespace TappoHelper
         private readonly System.Windows.Forms.Timer _chestTimer;
 
         private volatile bool _claimBusy;
+        private volatile bool _synthBusy;
         private bool _exiting;
         private DateTime _lastUpdateNotice = DateTime.MinValue;
 
@@ -107,6 +110,13 @@ namespace TappoHelper
             _checkNowItem = new ToolStripMenuItem("立即检测宝箱");
             _checkNowItem.Click += delegate { StartChestCheck(true); };
 
+            _synthItem = new ToolStripMenuItem("自动合成（十合一）");
+            _synthItem.Checked = _config.auto_synthesize_enabled;
+            _synthItem.Click += delegate { ToggleAutoSynth(); };
+
+            _synthNowItem = new ToolStripMenuItem("立即合成一次");
+            _synthNowItem.Click += delegate { StartSynthCheck(true); };
+
             _repairItem = new ToolStripMenuItem("修复 / 重启 Tappo 连接");
             _repairItem.Click += delegate { StartRepair(); };
 
@@ -129,6 +139,8 @@ namespace TappoHelper
             _menu.Items.Add(_pauseItem);
             _menu.Items.Add(_themeItem);
             _menu.Items.Add(_checkNowItem);
+            _menu.Items.Add(_synthItem);
+            _menu.Items.Add(_synthNowItem);
             _menu.Items.Add(_repairItem);
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(_settingsItem);
@@ -159,6 +171,8 @@ namespace TappoHelper
                     OnUi(delegate { ShowSettings(); });
                 if (Array.IndexOf(args, "--check") >= 0)
                     OnUi(delegate { StartChestCheck(true); });
+                if (Array.IndexOf(args, "--synth") >= 0)
+                    OnUi(delegate { StartSynthCheck(true); });
             }
         }
 
@@ -327,6 +341,7 @@ namespace TappoHelper
                 _menu.ForeColor = Theme.Text;
                 _f15Item.Checked = _config.f15_enabled;
                 _pauseItem.Checked = _config.pause_while_typing;
+                _synthItem.Checked = _config.auto_synthesize_enabled;
                 RefreshThemeChecks();
                 _menu.Refresh();
                 ApplyTimers();
@@ -384,6 +399,76 @@ namespace TappoHelper
             catch (Exception ex) { Log.Warn("应用定时器失败: " + ex.Message); }
         }
 
+
+        private void ToggleAutoSynth()
+        {
+            _config.auto_synthesize_enabled = !_config.auto_synthesize_enabled;
+            _synthItem.Checked = _config.auto_synthesize_enabled;
+            _config.Save();
+            ApplyTimers();
+            SetStatus(_config.auto_synthesize_enabled ? "自动合成已开启（领取宝箱成功后检测）" : "自动合成已关闭");
+            Log.Info("自动合成: " + (_config.auto_synthesize_enabled ? "开启（每次宝箱领取成功后检测）" : "关闭"));
+            if (_config.auto_synthesize_enabled)
+            {
+                Balloon("自动合成已开启", "之后每次宝箱领取成功后会自动检查一次：10 个相同稀有度、同品类收集物合成 1 个更高一级的收集物。", ToolTipIcon.Info);
+            }
+        }
+
+        private void StartSynthCheck(bool manual)
+        {
+            if (_synthBusy) return;
+            if (!manual && !_config.auto_synthesize_enabled) return;
+            ThreadPool.QueueUserWorkItem(delegate(object state) { RunSynthCheck(manual); });
+        }
+
+        private void RunSynthCheck(bool manual)
+        {
+            if (_synthBusy) return;
+            _synthBusy = true;
+            try
+            {
+                // 自动合成需要 Tappo 已连接；定时检查不会主动重启 Tappo，避免打断游戏
+                bool ready = false;
+                try { ready = Cdp.FindPage(_config.debug_port, TappoManager.MainPageUrl, null, 2000) != null; }
+                catch { ready = false; }
+                if (!ready)
+                {
+                    if (!manual)
+                    {
+                        Log.Warn("自动合成跳过: 未连接 Tappo（调试端口 " + _config.debug_port + "）");
+                        return;
+                    }
+                    SetStatus("未连接 Tappo，正在尝试恢复...");
+                    string error;
+                    int port = _tappo.EnsureReady(out error);
+                    if (port <= 0)
+                    {
+                        Log.Warn("自动合成失败（连接）: " + error);
+                        SetStatus("自动合成失败: " + error);
+                        return;
+                    }
+                    SetStatus("已连接 Tappo（端口 " + port + "）");
+                }
+
+                SetStatus("自动合成：检查中...");
+                SynthOutcome outcome = Synthesizer.Run(_config.debug_port, SetStatus);
+                Log.Info(outcome.Detail ?? "自动合成：完成");
+                SetStatus(outcome.Detail ?? "自动合成：完成");
+                if (outcome.SuccessCount > 0)
+                    Balloon("自动合成完成", outcome.Detail, ToolTipIcon.Info);
+                else if (manual || outcome.NotEnough)
+                    Balloon("自动合成", outcome.Detail, ToolTipIcon.Info);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("自动合成异常: " + ex);
+                SetStatus("自动合成异常: " + ex.Message);
+            }
+            finally
+            {
+                _synthBusy = false;
+            }
+        }
 
         private void StartChestCheck(bool manual)
         {
@@ -451,7 +536,14 @@ namespace TappoHelper
                 Log.Info("宝箱检测结果: " + outcome.Detail);
                 SetStatus(outcome.Detail);
                 if (outcome.Succeeded > 0)
+                {
                     Balloon("宝箱已自动领取", outcome.Detail, ToolTipIcon.Info);
+                    if (_config.auto_synthesize_enabled)
+                    {
+                        Log.Info("宝箱领取成功，触发自动合成检测");
+                        StartSynthCheck(false);
+                    }
+                }
                 else if (outcome.AnyChest)
                     Balloon("宝箱领取异常", outcome.Detail, ToolTipIcon.Warning);
             }

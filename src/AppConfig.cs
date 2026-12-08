@@ -20,6 +20,7 @@ namespace TappoHelper
         public bool patch_consent { get; set; }
         public bool start_minimized { get; set; }
         public bool pause_while_typing { get; set; }
+        public bool auto_synthesize_enabled { get; set; }
         public string ui_theme { get; set; }
         public int config_version { get; set; }
 
@@ -39,8 +40,9 @@ namespace TappoHelper
             c.patch_consent = false;
             c.start_minimized = true;
             c.pause_while_typing = true;
+            c.auto_synthesize_enabled = false;
             c.ui_theme = "tappo";
-            c.config_version = 3;
+            c.config_version = 4;
             return c;
         }
 
@@ -89,6 +91,11 @@ namespace TappoHelper
             {
                 if (string.IsNullOrEmpty(cfg.ui_theme)) cfg.ui_theme = "tappo";
                 cfg.config_version = 3;
+            }
+            if (cfg.config_version < 4)
+            {
+                cfg.auto_synthesize_enabled = false;
+                cfg.config_version = 4;
             }
             cfg.Normalize();
             cfg.ConfigPath = path;
