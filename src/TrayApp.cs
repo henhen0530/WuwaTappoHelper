@@ -23,9 +23,7 @@ namespace TappoHelper
         private readonly ToolStripMenuItem _themeItem;
         private readonly ToolStripMenuItem _themeTappoItem;
         private readonly ToolStripMenuItem _themePhrolovaItem;
-        private readonly ToolStripMenuItem _checkNowItem;
-        private readonly ToolStripMenuItem _synthItem;
-        private readonly ToolStripMenuItem _synthNowItem;
+
         private readonly ToolStripMenuItem _repairItem;
         private readonly ToolStripMenuItem _settingsItem;
         private readonly ToolStripMenuItem _logItem;
@@ -107,15 +105,6 @@ namespace TappoHelper
             _themeItem.DropDownOpening += delegate { RefreshThemeChecks(); };
 
 
-            _checkNowItem = new ToolStripMenuItem("立即检测宝箱");
-            _checkNowItem.Click += delegate { StartChestCheck(true); };
-
-            _synthItem = new ToolStripMenuItem("自动合成（十合一）");
-            _synthItem.Checked = _config.auto_synthesize_enabled;
-            _synthItem.Click += delegate { ToggleAutoSynth(); };
-
-            _synthNowItem = new ToolStripMenuItem("立即合成一次");
-            _synthNowItem.Click += delegate { StartSynthCheck(true); };
 
             _repairItem = new ToolStripMenuItem("修复 / 重启 Tappo 连接");
             _repairItem.Click += delegate { StartRepair(); };
@@ -138,9 +127,6 @@ namespace TappoHelper
             _menu.Items.Add(_f15SpeedItem);
             _menu.Items.Add(_pauseItem);
             _menu.Items.Add(_themeItem);
-            _menu.Items.Add(_checkNowItem);
-            _menu.Items.Add(_synthItem);
-            _menu.Items.Add(_synthNowItem);
             _menu.Items.Add(_repairItem);
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(_settingsItem);
@@ -341,7 +327,7 @@ namespace TappoHelper
                 _menu.ForeColor = Theme.Text;
                 _f15Item.Checked = _config.f15_enabled;
                 _pauseItem.Checked = _config.pause_while_typing;
-                _synthItem.Checked = _config.auto_synthesize_enabled;
+
                 RefreshThemeChecks();
                 _menu.Refresh();
                 ApplyTimers();
@@ -399,20 +385,6 @@ namespace TappoHelper
             catch (Exception ex) { Log.Warn("应用定时器失败: " + ex.Message); }
         }
 
-
-        private void ToggleAutoSynth()
-        {
-            _config.auto_synthesize_enabled = !_config.auto_synthesize_enabled;
-            _synthItem.Checked = _config.auto_synthesize_enabled;
-            _config.Save();
-            ApplyTimers();
-            SetStatus(_config.auto_synthesize_enabled ? "自动合成已开启（领取宝箱成功后检测）" : "自动合成已关闭");
-            Log.Info("自动合成: " + (_config.auto_synthesize_enabled ? "开启（每次宝箱领取成功后检测）" : "关闭"));
-            if (_config.auto_synthesize_enabled)
-            {
-                Balloon("自动合成已开启", "之后每次宝箱领取成功后会自动检查一次：10 个相同稀有度、同品类收集物合成 1 个更高一级的收集物。", ToolTipIcon.Info);
-            }
-        }
 
         private void StartSynthCheck(bool manual)
         {
