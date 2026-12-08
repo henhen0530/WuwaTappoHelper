@@ -394,7 +394,7 @@ namespace TappoHelper
                 new Rectangle(stat.Left + 16, stat.Top, stat.Width - 28, stat.Height), Theme.Brown,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
-            TextRenderer.DrawText(g, "检测到你在打字时，自动暂停连按（可减少输入干扰）",
+            TextRenderer.DrawText(g, "安全连按：只在键鼠空闲时连按（建议开启）",
                 Theme.FontBody, new Rectangle(left, top + 278, 440, 30), Theme.Brown,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
@@ -505,7 +505,7 @@ namespace TappoHelper
             }
 
             _pauseToggle = new ToggleSwitch();
-            _pauseToggle.AccessibleName = "打字时自动暂停连按";
+            _pauseToggle.AccessibleName = "安全连按（键鼠空闲时才连按）";
             _pauseToggle.Bounds = new Rectangle(782, 400, 54, 30);
             Controls.Add(_pauseToggle);
 

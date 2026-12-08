@@ -1,172 +1,114 @@
 using System;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Threading;
 
 namespace TappoHelper
 {
     /// <summary>
-    /// Watches for *real* (non-injected) keyboard input so the F15 auto-presser can pause
-    /// while the user is actually typing / playing, avoiding any interference with
-    /// other applications or with the pet app's own low-level keyboard hook.
+    /// 键鼠空闲检测（安全连按）。
+    ///
+    /// 不安装任何全局钩子（旧版键盘钩子本身也可能和别的软件抢输入链路），
+    /// 改为轮询系统级 GetLastInputInfo：
+    ///   - 只要用户在最近 IdleThresholdMs 内动过键盘或鼠标，F15 连按就暂停；
+    ///   - 完全空闲超过阈值后才恢复连按。
+    /// 这样用户开始打字/操作游戏时，连按本来就不在进行，不会出现“第一下按键才暂停 /
+    /// 按键被连按抢走”的情况。
+    ///
+    /// 注意：我们自己的 SendInput（F15）也会刷新系统“最后输入时间”，必须把它们排除掉，
+    /// 否则连按会把自己当成用户输入而立刻暂停。调用方每次注入成功后调用
+    /// <see cref="NoteSelfInjection"/> 记录本次注入时间，这里按时间窗口（±80ms）排除。
     /// </summary>
     internal sealed class InputActivity : IDisposable
     {
-        private const int WH_KEYBOARD_LL = 13;
-        private const uint WM_QUIT = 0x0012;
-        private const uint LLKHF_INJECTED = 0x10;
-
-        private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
-
         [StructLayout(LayoutKind.Sequential)]
-        private struct KBDLLHOOKSTRUCT
+        private struct LASTINPUTINFO
         {
-            public uint vkCode;
-            public uint scanCode;
-            public uint flags;
-            public uint time;
-            public IntPtr dwExtraInfo;
+            public uint cbSize;
+            public uint dwTime;
         }
 
-        [StructLayout(LayoutKind.Sequential)]
-        private struct MSG
-        {
-            public IntPtr hwnd;
-            public uint message;
-            public IntPtr wParam;
-            public IntPtr lParam;
-            public uint time;
-            public int ptX;
-            public int ptY;
-        }
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool UnhookWindowsHookEx(IntPtr hhk);
-
         [DllImport("user32.dll")]
-        private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+        private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
 
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-        private static extern IntPtr GetModuleHandle(string lpModuleName);
-
-        [DllImport("user32.dll")]
-        private static extern bool GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
-
-        [DllImport("user32.dll")]
-        private static extern bool TranslateMessage(ref MSG lpMsg);
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr DispatchMessage(ref MSG lpMsg);
-
-        [DllImport("user32.dll")]
-        private static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
-
-        [DllImport("kernel32.dll")]
-        private static extern uint GetCurrentThreadId();
-
-        private static readonly double TickScale = 1000.0 / Stopwatch.Frequency;
-
-        private readonly LowLevelKeyboardProc _proc;
-        private Thread _thread;
-        private uint _threadId;
-        private volatile bool _stop;
-        private long _lastPhysicalMs;
-
+        /// <summary>是否启用“键鼠空闲时才连按”（安全连按）。</summary>
         public bool Enabled = true;
-        public int IdleMs = 650;
-        private readonly bool _includeInjected;
 
-        public InputActivity()
+        /// <summary>用户最后一次真实键鼠输入后，至少安静多少毫秒才恢复连按。</summary>
+        public int IdleThresholdMs = 1500;
+
+        private const uint SelfWindowMs = 80;
+
+        private readonly object _sync = new object();
+        private readonly uint[] _selfTimes = new uint[16];
+        private int _selfCount;
+        private uint _lastRealTick;
+        private bool _hasLastReal;
+
+        /// <summary>系统最后一次输入事件的 tick（毫秒）。</summary>
+        public static uint GetLastInputTick()
         {
-            _proc = HookProc;
-            _includeInjected = Environment.GetEnvironmentVariable("TAPPO_HELPER_DEBUG_INJECTED") == "1";
+            LASTINPUTINFO lii = new LASTINPUTINFO();
+            lii.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO));
+            if (!GetLastInputInfo(ref lii)) return (uint)Environment.TickCount;
+            return lii.dwTime;
         }
 
+        /// <summary>系统最后一次输入（键盘或鼠标）距离现在多少毫秒。</summary>
+        public static long GetIdleMs()
+        {
+            return (uint)Environment.TickCount - GetLastInputTick();
+        }
+
+        /// <summary>记录一次“自己注入”的输入，用于从用户输入里排除掉。</summary>
+        public void NoteSelfInjection()
+        {
+            lock (_sync)
+            {
+                _selfTimes[_selfCount % _selfTimes.Length] = (uint)Environment.TickCount;
+                _selfCount++;
+            }
+        }
+
+        /// <summary>该输入事件是否落在我们自己注入的时间窗口内。</summary>
+        private bool IsNearSelfInjection(uint inputTick)
+        {
+            lock (_sync)
+            {
+                int n = Math.Min(_selfCount, _selfTimes.Length);
+                for (int i = 0; i < n; i++)
+                {
+                    // 同一时钟源（GetTickCount）；允许事件时间在注入时刻之后 80ms 内
+                    uint diff = inputTick - _selfTimes[i];
+                    if (diff <= SelfWindowMs) return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>当前是否处于“用户正在操作键鼠”的状态（此时应暂停连按）。</summary>
         public bool IsUserTyping
         {
             get
             {
                 if (!Enabled) return false;
-                long last = Interlocked.Read(ref _lastPhysicalMs);
-                if (last <= 0) return false;
-                return NowMs() - last < IdleMs;
+                uint now = (uint)Environment.TickCount;
+                uint tick = GetLastInputTick();
+                if (!IsNearSelfInjection(tick))
+                {
+                    _lastRealTick = tick;
+                    _hasLastReal = true;
+                }
+                if (!_hasLastReal) return false;
+                return (now - _lastRealTick) < (uint)IdleThresholdMs;
             }
-        }
-
-        private static long NowMs()
-        {
-            return (long)(Stopwatch.GetTimestamp() * TickScale);
         }
 
         public void Start()
         {
-            lock (_proc)
-            {
-                if (_thread != null) return;
-                _stop = false;
-                _thread = new Thread(Loop);
-                _thread.IsBackground = true;
-                _thread.Name = "InputActivity";
-                _thread.Priority = ThreadPriority.BelowNormal;
-                _thread.Start();
-            }
-        }
-
-        private void Loop()
-        {
-            _threadId = GetCurrentThreadId();
-            IntPtr hook = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, GetModuleHandle(null), 0);
-            if (hook == IntPtr.Zero)
-            {
-                Log.Warn("无法安装键盘活动检测钩子，智能暂停功能不可用");
-                return;
-            }
-            try
-            {
-                MSG msg;
-                while (!_stop && GetMessage(out msg, IntPtr.Zero, 0, 0))
-                {
-                    TranslateMessage(ref msg);
-                    DispatchMessage(ref msg);
-                }
-            }
-            finally
-            {
-                UnhookWindowsHookEx(hook);
-            }
-        }
-
-        private IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
-        {
-            try
-            {
-                if (nCode >= 0)
-                {
-                    KBDLLHOOKSTRUCT info = (KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(KBDLLHOOKSTRUCT));
-                    if ((info.flags & LLKHF_INJECTED) == 0 || _includeInjected)
-                        Interlocked.Exchange(ref _lastPhysicalMs, NowMs());
-                }
-            }
-            catch { }
-            return CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
+            // 无钩子、无线程：IsUserTyping 直接查询系统状态即可。
         }
 
         public void Dispose()
         {
-            _stop = true;
-            if (_threadId != 0)
-            {
-                try { PostThreadMessage(_threadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero); } catch { }
-            }
-            Thread thread = _thread;
-            _thread = null;
-            if (thread != null)
-            {
-                try { thread.Join(1500); } catch { }
-            }
         }
     }
 }

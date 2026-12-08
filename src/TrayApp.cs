@@ -86,7 +86,7 @@ namespace TappoHelper
             customSpeed.Click += delegate { ShowSettings(); };
             _f15SpeedItem.DropDownItems.Add(customSpeed);
 
-            _pauseItem = new ToolStripMenuItem("打字时自动暂停 F15（智能暂停）");
+            _pauseItem = new ToolStripMenuItem("安全连按（仅键鼠空闲时连按）");
             _pauseItem.Checked = _config.pause_while_typing;
             _pauseItem.Click += delegate { TogglePauseWhileTyping(); };
 
@@ -195,8 +195,12 @@ namespace TappoHelper
             _pauseItem.Checked = _config.pause_while_typing;
             _config.Save();
             ApplyTimers();
-            SetStatus(_config.pause_while_typing ? "智能暂停已开启（打字时自动停止连按）" : "智能暂停已关闭");
-            Log.Info("智能暂停: " + (_config.pause_while_typing ? "开启" : "关闭"));
+            SetStatus(_config.pause_while_typing ? "安全连按已开启（键鼠空闲时才连按）" : "安全连按已关闭（持续连按，可能与键鼠输入冲突）");
+            Log.Info("安全连按: " + (_config.pause_while_typing ? "开启" : "关闭"));
+            if (!_config.pause_while_typing)
+            {
+                Balloon("安全连按已关闭", "F15 将持续连按，可能与你打字/玩游戏抢按键，建议重新开启。", ToolTipIcon.Warning);
+            }
         }
 
         private static string SpeedLabel(int ms)

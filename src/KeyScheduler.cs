@@ -94,7 +94,7 @@ namespace TappoHelper
                             if (!_pausedLogged)
                             {
                                 _pausedLogged = true;
-                                Log.Info("检测到键盘输入，F15 连按自动暂停");
+                                Log.Info("检测到键鼠操作，安全连按已暂停");
                             }
                             Thread.Sleep(40);
                             next = watch.Elapsed.TotalMilliseconds;
@@ -103,11 +103,12 @@ namespace TappoHelper
                         if (_pausedLogged)
                         {
                             _pausedLogged = false;
-                            Log.Info("键盘已空闲，F15 连按恢复");
+                            Log.Info("键鼠已空闲，安全连按已恢复");
                         }
                         bool sent;
                         try { sent = NativeMethods.PressF15(); }
                         catch { sent = false; }
+                        if (sent && _activity != null) _activity.NoteSelfInjection();
                         long count = Interlocked.Increment(ref _count);
                         if (count % 200 == 0 && _progress != null)
                         {

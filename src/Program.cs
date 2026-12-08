@@ -7,8 +7,8 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("Wuwa Tappo 桌宠增强助手：F15 自动连按 + 宝箱自动领取")]
 [assembly: AssemblyProduct("WuwaTappoHelper")]
 [assembly: AssemblyCompany("")]
-[assembly: AssemblyVersion("1.4.1.0")]
-[assembly: AssemblyFileVersion("1.4.1.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
 namespace TappoHelper
 {
