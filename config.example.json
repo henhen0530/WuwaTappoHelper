@@ -9,5 +9,6 @@
   "patch_consent": false,
   "start_minimized": true,
   "pause_while_typing": true,
-  "config_version": 2
+  "ui_theme": "tappo",
+  "config_version": 3
 }

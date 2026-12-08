@@ -56,6 +56,8 @@ namespace TappoHelper
         private RoundedButton _fixButton;
         private RoundedButton _restoreButton;
         private ToggleSwitch _autoStartToggle;
+        private PillButton _themeTappoPill;
+        private PillButton _themePhrolovaPill;
 
         private string _patchText = "补丁状态：检查中...";
         private Color _patchColor = Theme.BrownSub;
@@ -67,6 +69,9 @@ namespace TappoHelper
         {
             _config = config;
             _tappo = tappo;
+            Theme.SetTheme(config.ui_theme);
+            _patchColor = Theme.BrownSub;
+            _connColor = Theme.BrownSub;
             BuildWindow();
             BuildControls();
             LoadValues();
@@ -83,6 +88,7 @@ namespace TappoHelper
             ClientSize = new Size(W, H);
             ShowInTaskbar = false;
             TopMost = false;
+            BackColor = Theme.WindowBg;
             KeyPreview = true;
             DoubleBuffered = true;
             AutoScaleMode = AutoScaleMode.None;
@@ -120,7 +126,8 @@ namespace TappoHelper
         {
             base.OnHandleCreated(e);
             NativeMethods.TryRoundCorners(Handle);
-            ApplyWindowRegion();
+            NativeMethods.RemoveWindowBorder(Handle);
+            if (Environment.OSVersion.Version.Build < 22000) ApplyWindowRegion();
         }
 
         protected override void OnResize(EventArgs e)
@@ -131,6 +138,8 @@ namespace TappoHelper
 
         private void ApplyWindowRegion()
         {
+            // Windows 11：交给 DWM 圆角（平滑无锯齿）；旧系统才用 Region 兜底
+            if (Environment.OSVersion.Version.Build >= 22000) return;
             if (Width <= 0 || Height <= 0) return;
             using (GraphicsPath path = Theme.Rounded(new Rectangle(0, 0, Width, Height), 22))
             {
@@ -179,25 +188,60 @@ namespace TappoHelper
                 g.FillEllipse(hill, -80, H - 130, 230, 180);
                 g.FillEllipse(hill, 70, H - 180, 240, 230);
             }
-            using (SolidBrush hillLight = new SolidBrush(Color.FromArgb(28, 255, 230, 180)))
+            using (SolidBrush hillLight = new SolidBrush(Theme.SidebarHillGlow))
             {
                 g.FillEllipse(hillLight, -40, H - 210, 190, 150);
             }
             g.Clip = oldClip;
+            if (Theme.IsPhrolova)
+            {
+                // 弗洛洛主题侧栏：彼岸花水印 + 低透明度五线谱/音符（她的“音乐连接生死”意象）
+                Theme.DrawLily(g, new RectangleF(-18, H - 205, 200, 200), Theme.LilyColor, 30);
+                Theme.DrawMusicStaff(g, new Rectangle(18, H - 305, SidebarW - 44, 74), Theme.LilyColor, 34);
+                Theme.DrawSparkle(g, 28, 108, 3.2f, Color.FromArgb(120, 226, 75, 101));
+                Theme.DrawSparkle(g, 196, 132, 2.2f, Color.FromArgb(90, 226, 75, 101));
+            }
 
             // ---- content panel with soft scalloped edge ----
             using (SolidBrush panelBrush = new SolidBrush(Theme.Panel))
+            using (GraphicsPath path = Theme.Rounded(ContentRect, 28))
+                g.FillPath(panelBrush, path);
+            if (Theme.IsPhrolova)
             {
-                for (int x = ContentRect.Left + 34; x < ContentRect.Right - 34; x += 62)
-                    g.FillEllipse(panelBrush, x - 31, ContentRect.Top - 17, 62, 62);
-                for (int y = ContentRect.Top + 62; y < ContentRect.Bottom - 40; y += 58)
-                    g.FillEllipse(panelBrush, ContentRect.Left - 22, y - 29, 58, 58);
-                using (GraphicsPath path = Theme.Rounded(ContentRect, 28))
-                    g.FillPath(panelBrush, path);
+                // 彼岸花水印 + 细茎
+                using (GraphicsPath clip = Theme.Rounded(ContentRect, 28))
+                {
+                    Region wmClip = g.Clip;
+                    g.SetClip(clip, CombineMode.Intersect);
+                    Theme.DrawLily(g, new RectangleF(ContentRect.Right - 250, ContentRect.Bottom - 250, 300, 300), Theme.LilyColor, 22);
+                    using (SolidBrush stem = new SolidBrush(Color.FromArgb(26, 226, 75, 101)))
+                    {
+                        g.FillRectangle(stem, ContentRect.Left + 18, ContentRect.Top + 80, 2, ContentRect.Height - 120);
+                        g.FillRectangle(stem, ContentRect.Right - 20, ContentRect.Top + 60, 2, ContentRect.Height - 140);
+                    }
+                    g.Clip = wmClip;
+                }
+                // 哥特荆棘边
+                Theme.DrawThornEdge(g, ContentRect, Theme.Panel, 64);
+            }
+            else
+            {
+                // 云朵波浪边
+                Theme.DrawCloudEdge(g, ContentRect, Theme.Panel, 31);
+                using (SolidBrush panelBrush2 = new SolidBrush(Theme.Panel))
+                {
+                    for (int x = ContentRect.Left + 34; x < ContentRect.Right - 34; x += 62)
+                        g.FillEllipse(panelBrush2, x - 31, ContentRect.Top - 17, 62, 62);
+                    for (int y = ContentRect.Top + 62; y < ContentRect.Bottom - 40; y += 58)
+                        g.FillEllipse(panelBrush2, ContentRect.Left - 22, y - 29, 58, 58);
+                    using (GraphicsPath path = Theme.Rounded(ContentRect, 28))
+                        g.FillPath(panelBrush2, path);
+                }
             }
             using (GraphicsPath border = Theme.Rounded(ContentRect, 28))
             using (Pen pen = new Pen(Theme.PanelBorder))
                 g.DrawPath(pen, border);
+
 
             // ---- inner card ----
             using (SolidBrush cardBrush = new SolidBrush(Theme.Card))
@@ -223,13 +267,25 @@ namespace TappoHelper
         private void DrawSidebar(Graphics g)
         {
             // logo
-            Theme.DrawChestBadge(g, new Rectangle(22, 24, 52, 52));
-            TextRenderer.DrawText(g, "Wuwa", Theme.FontLogoSmall, new Rectangle(84, 18, 120, 22),
-                Color.FromArgb(255, 255, 228, 180), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(g, "Tappo", Theme.FontLogoBig, new Rectangle(82, 36, 130, 38),
-                Theme.CreamText, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(g, "桌宠助手", Theme.FontSubtitle, new Rectangle(85, 76, 120, 18),
-                Color.FromArgb(255, 242, 201, 140), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            Theme.DrawBrandBadge(g, new Rectangle(22, 24, 52, 52));
+            if (Theme.IsPhrolova)
+            {
+                TextRenderer.DrawText(g, "Wuwa", Theme.FontLogoSmall, new Rectangle(84, 18, 120, 22),
+                    Theme.BrandSmall, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, "Phrolova", Theme.FontLogoBig, new Rectangle(82, 36, 150, 38),
+                    Theme.BrandBig, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, "彼岸花 · 暗夜序曲", Theme.FontSubtitle, new Rectangle(85, 76, 150, 18),
+                    Theme.BrandSub, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
+            else
+            {
+                TextRenderer.DrawText(g, "Wuwa", Theme.FontLogoSmall, new Rectangle(84, 18, 120, 22),
+                    Theme.BrandSmall, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, "Tappo", Theme.FontLogoBig, new Rectangle(82, 36, 130, 38),
+                    Theme.BrandBig, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, "桌宠助手", Theme.FontSubtitle, new Rectangle(85, 76, 120, 18),
+                    Theme.BrandSub, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
 
             // nav pills
             for (int i = 0; i < _navRects.Length; i++)
@@ -241,7 +297,7 @@ namespace TappoHelper
                 {
                     Rectangle shadow = new Rectangle(rect.X, rect.Y + 3, rect.Width, rect.Height);
                     using (GraphicsPath sp = Theme.Rounded(shadow, 15))
-                    using (SolidBrush sc = new SolidBrush(Color.FromArgb(50, 60, 34, 14)))
+                    using (SolidBrush sc = new SolidBrush(Theme.NavShadow))
                         g.FillPath(sc, sp);
                     using (GraphicsPath path = Theme.Rounded(rect, 15))
                     using (LinearGradientBrush br = Theme.Gradient(rect, Theme.AmberLight, Theme.Amber))
@@ -267,16 +323,16 @@ namespace TappoHelper
             {
                 Rectangle glow = new Rectangle(SaveRect.X, SaveRect.Y + 3, SaveRect.Width, SaveRect.Height);
                 using (GraphicsPath gp = Theme.Rounded(glow, 15))
-                using (SolidBrush gb = new SolidBrush(Color.FromArgb(60, 255, 210, 140)))
+                using (SolidBrush gb = new SolidBrush(Theme.ButtonGlow))
                     g.FillPath(gb, gp);
             }
             using (GraphicsPath path = Theme.Rounded(SaveRect, 15))
             using (LinearGradientBrush br = Theme.Gradient(SaveRect,
                 _hoverSave ? Theme.AmberLight : Theme.Amber,
-                _hoverSave ? Theme.Amber : Color.FromArgb(255, 229, 165, 62)))
+                _hoverSave ? Theme.Amber : Theme.ButtonFaceBottom))
                 g.FillPath(br, path);
             using (GraphicsPath path = Theme.Rounded(SaveRect, 15))
-            using (Pen pen = new Pen(Color.FromArgb(90, 255, 255, 255)))
+            using (Pen pen = new Pen(Theme.ButtonEdge))
                 g.DrawPath(pen, path);
             TextRenderer.DrawText(g, "保存", Theme.FontButton, SaveRect, Theme.Brown,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
@@ -293,7 +349,7 @@ namespace TappoHelper
 
             // version
             TextRenderer.DrawText(g, "v" + VersionText(), Theme.FontSmall,
-                new Rectangle(20, H - 26, 184, 18), Color.FromArgb(170, 233, 207, 168),
+                new Rectangle(20, H - 26, 184, 18), Theme.VersionText,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
 
@@ -307,15 +363,24 @@ namespace TappoHelper
                 new Rectangle(ContentRect.Left + 36, 76, 470, 22), Theme.BrownSub,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
-            // decorative sparkles in the title area
-            Theme.DrawSparkle(g, ContentRect.Right - 120, 58, 5, Color.FromArgb(150, 240, 190, 110));
-            Theme.DrawSparkle(g, ContentRect.Right - 96, 76, 3.2f, Color.FromArgb(110, 240, 190, 110));
+            // decorative ornaments in the title area
+            if (Theme.IsPhrolova)
+            {
+                Theme.DrawLily(g, new RectangleF(ContentRect.Right - 168, 30, 66, 66), Theme.LilyColor, 70);
+                Theme.DrawSparkle(g, ContentRect.Right - 120, 58, 5, Theme.Sparkle);
+                Theme.DrawSparkle(g, ContentRect.Right - 96, 76, 3.2f, Theme.Sparkle);
+            }
+            else
+            {
+                Theme.DrawSparkle(g, ContentRect.Right - 120, 58, 5, Theme.Sparkle);
+                Theme.DrawSparkle(g, ContentRect.Right - 96, 76, 3.2f, Theme.Sparkle);
+            }
 
-            // close button (dark brown rounded square with golden X)
+            // close button (rounded square with themed X)
             using (GraphicsPath path = Theme.Rounded(CloseRect, 12))
-            using (SolidBrush br = new SolidBrush(_hoverClose ? Color.FromArgb(255, 128, 78, 40) : Color.FromArgb(255, 106, 61, 28)))
+            using (SolidBrush br = new SolidBrush(_hoverClose ? Theme.CloseHover : Theme.CloseFill))
                 g.FillPath(br, path);
-            using (Pen pen = new Pen(Color.FromArgb(255, 244, 196, 116), 2.2f))
+            using (Pen pen = new Pen(Theme.CloseGlyph, 2.2f))
             {
                 pen.StartCap = LineCap.Round;
                 pen.EndCap = LineCap.Round;
@@ -337,21 +402,21 @@ namespace TappoHelper
             }
 
             DrawFooterTip(g);
-
-            DrawFooterTip(g);
         }
 
         private void DrawFooterTip(Graphics g)
         {
             Rectangle tip = new Rectangle(CardRect.Left, CardRect.Bottom + 26, CardRect.Width, 58);
             using (GraphicsPath path = Theme.Rounded(tip, 16))
-            using (SolidBrush br = new SolidBrush(Color.FromArgb(255, 249, 233, 196)))
+            using (SolidBrush br = new SolidBrush(Theme.FooterTipBg))
                 g.FillPath(br, path);
             using (GraphicsPath path = Theme.Rounded(tip, 16))
-            using (Pen pen = new Pen(Color.FromArgb(255, 235, 214, 172)))
+            using (Pen pen = new Pen(Theme.FooterTipBorder))
                 g.DrawPath(pen, path);
 
-            Theme.DrawChestBadge(g, new Rectangle(tip.Left + 18, tip.Top + 13, 32, 32));
+            Theme.DrawBrandBadge(g, new Rectangle(tip.Left + 18, tip.Top + 13, 32, 32));
+            if (Theme.IsPhrolova)
+                Theme.DrawLily(g, new RectangleF(tip.Right - 58, tip.Top + 6, 48, 48), Theme.LilyColor, 60);
             TextRenderer.DrawText(g, "助手常驻托盘即可自动工作", Theme.FontBody,
                 new Rectangle(tip.Left + 64, tip.Top + 8, 480, 22), Theme.Brown,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
@@ -381,9 +446,9 @@ namespace TappoHelper
 
             Rectangle stat = new Rectangle(left, top + 228, 528, 38);
             using (GraphicsPath sp = Theme.Rounded(stat, 12))
-            using (SolidBrush sb = new SolidBrush(Color.FromArgb(255, 250, 235, 199)))
+            using (SolidBrush sb = new SolidBrush(Theme.StatBg))
                 g.FillPath(sb, sp);
-            using (Pen spen = new Pen(Color.FromArgb(255, 236, 214, 172)))
+            using (Pen spen = new Pen(Theme.StatBorder))
             using (GraphicsPath sp2 = Theme.Rounded(stat, 12))
                 g.DrawPath(spen, sp2);
             int hourly = speed * 3600;
@@ -399,7 +464,7 @@ namespace TappoHelper
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
             TextRenderer.DrawText(g, "提示：F15 是键盘保留功能键，正常打字和游戏都不会响应它；速度越高字符数涨得越快。",
-                Theme.FontSmall, new Rectangle(left, top + 316, 540, 22), Color.FromArgb(255, 173, 120, 62),
+                Theme.FontSmall, new Rectangle(left, top + 316, 540, 22), Theme.HintText,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
 
@@ -432,25 +497,31 @@ namespace TappoHelper
                 new Rectangle(left, top + 54, 360, 26), Theme.Brown,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, "登录 Windows 后自动在托盘启动本助手；会创建计划任务，需要管理员权限。",
-                Theme.FontSmall, new Rectangle(left, top + 84, 540, 22), Theme.BrownSub,
+                Theme.FontSmall, new Rectangle(left, top + 82, 540, 22), Theme.BrownSub,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+
+            TextRenderer.DrawText(g, "界面风格", Theme.FontBody,
+                new Rectangle(left, top + 120, 120, 26), Theme.Brown,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, "随时切换，功能不变", Theme.FontSmall,
+                new Rectangle(left + 92, top + 122, 180, 24), Theme.BrownSub,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
             string exe = string.IsNullOrEmpty(_detectedExe) ? "（未检测到）" : _detectedExe;
             TextRenderer.DrawText(g, "版本：" + VersionText(), Theme.FontSmall,
-                new Rectangle(left, top + 152, 540, 22), Theme.BrownSub,
+                new Rectangle(left, top + 176, 540, 22), Theme.BrownSub,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, "Tappo 路径：" + exe, Theme.FontSmall,
-                new Rectangle(left, top + 178, 540, 22), Theme.BrownSub,
+                new Rectangle(left, top + 202, 540, 22), Theme.BrownSub,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, "配置文件：" + _config.ConfigPath, Theme.FontSmall,
-                new Rectangle(left, top + 204, 522, 22), Theme.BrownSub,
+                new Rectangle(left, top + 228, 522, 22), Theme.BrownSub,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
 
             TextRenderer.DrawText(g, "本工具是第三方本地自动化工具，与库洛游戏官方无关，请自行评估使用风险。",
-                Theme.FontSmall, new Rectangle(left, top + 258, 540, 22), Color.FromArgb(255, 173, 120, 62),
+                Theme.FontSmall, new Rectangle(left, top + 282, 540, 22), Theme.HintText,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
-
         private static void DrawStatusLine(Graphics g, Point origin, string text, Color dotColor)
         {
             using (SolidBrush br = new SolidBrush(dotColor))
@@ -546,6 +617,19 @@ namespace TappoHelper
             _autoStartToggle.AccessibleName = "开机自动启动本助手";
             _autoStartToggle.Bounds = new Rectangle(782, 186, 54, 30);
             Controls.Add(_autoStartToggle);
+
+            // page 2: UI theme switch (旧版 Tappo / 新版 弗洛洛)
+            _themeTappoPill = new PillButton();
+            _themeTappoPill.Text = "旧版 · 暖棕";
+            _themeTappoPill.Bounds = new Rectangle(592, 242, 112, 36);
+            _themeTappoPill.Click += delegate { PreviewTheme(UiTheme.Tappo); };
+            Controls.Add(_themeTappoPill);
+
+            _themePhrolovaPill = new PillButton();
+            _themePhrolovaPill.Text = "新版 · 彼岸花";
+            _themePhrolovaPill.Bounds = new Rectangle(712, 242, 128, 36);
+            _themePhrolovaPill.Click += delegate { PreviewTheme(UiTheme.Phrolova); };
+            Controls.Add(_themePhrolovaPill);
         }
 
         private void SetPage(int page)
@@ -562,6 +646,8 @@ namespace TappoHelper
             _fixButton.Visible = p1;
             _restoreButton.Visible = p1;
             _autoStartToggle.Visible = p2;
+            if (_themeTappoPill != null) _themeTappoPill.Visible = p2;
+            if (_themePhrolovaPill != null) _themePhrolovaPill.Visible = p2;
             ActiveControl = null;
             if (page == 1) RefreshStatus();
             Invalidate();
@@ -580,11 +666,15 @@ namespace TappoHelper
 
 
             _pauseToggle.Checked = _config.pause_while_typing;
-            _pathBox.Text = _config.tappo_exe_path ?? "";
+            string storedPath = _config.tappo_exe_path ?? "";
+            if (storedPath.Length > 0 && !File.Exists(storedPath)) storedPath = "";
+            if (storedPath.Length == 0) storedPath = _tappo.ResolveExePath() ?? "";
+            _pathBox.Text = storedPath;
             _portBox.Text = _config.debug_port.ToString(CultureInfo.InvariantCulture);
 
             try { _autoStartToggle.Checked = AutostartManager.IsEnabled(); }
             catch { _autoStartToggle.Checked = _config.autostart; }
+            UpdateThemePills();
         }
 
         private void UpdateSpeedPills()
@@ -620,13 +710,14 @@ namespace TappoHelper
             if (int.TryParse(_portBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out port))
                 _config.debug_port = port;
             _config.autostart = _autoStartToggle.Checked;
+            _config.ui_theme = Theme.ThemeId;
             _config.Normalize();
         }
 
         private void RefreshStatus()
         {
             string exe = _pathBox.Text.Trim();
-            if (string.IsNullOrEmpty(exe)) exe = _tappo.ResolveExePath();
+            if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) exe = _tappo.ResolveExePath();
             _detectedExe = exe ?? "";
             if (string.IsNullOrEmpty(exe))
             {
@@ -835,6 +926,47 @@ namespace TappoHelper
             if (_busy) return;
             DialogResult = result;
             Close();
+        }
+
+        // ---------------- theme ----------------
+
+        private void PreviewTheme(UiTheme theme)
+        {
+            if (Theme.Current == theme) return;
+            Theme.SetTheme(theme);
+            ApplyThemeToControls();
+            RefreshStatus();
+            Log.Info("界面风格预览: " + (Theme.IsPhrolova ? "弗洛洛 · 彼岸花" : "Tappo · 暖棕"));
+        }
+
+        private void ApplyThemeToControls()
+        {
+            BackColor = Theme.WindowBg;
+            if (Handle != IntPtr.Zero) NativeMethods.RemoveWindowBorder(Handle);
+            foreach (Control c in Controls)
+            {
+                IThemeAware aware = c as IThemeAware;
+                if (aware != null) aware.ApplyTheme();
+            }
+            UpdateThemePills();
+            Invalidate(true);
+        }
+
+        private void UpdateThemePills()
+        {
+            if (_themeTappoPill == null || _themePhrolovaPill == null) return;
+            _themeTappoPill.Selected = !Theme.IsPhrolova;
+            _themePhrolovaPill.Selected = Theme.IsPhrolova;
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (DialogResult != DialogResult.OK)
+            {
+                // 取消 / 关闭时撤销主题预览
+                Theme.SetTheme(_config.ui_theme);
+            }
+            base.OnFormClosing(e);
         }
 
         // ---------------- mouse / keyboard ----------------

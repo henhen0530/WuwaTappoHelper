@@ -20,6 +20,9 @@ namespace TappoHelper
         private readonly ToolStripMenuItem _f15Item;
         private readonly ToolStripMenuItem _f15SpeedItem;
         private readonly ToolStripMenuItem _pauseItem;
+        private readonly ToolStripMenuItem _themeItem;
+        private readonly ToolStripMenuItem _themeTappoItem;
+        private readonly ToolStripMenuItem _themePhrolovaItem;
         private readonly ToolStripMenuItem _checkNowItem;
         private readonly ToolStripMenuItem _repairItem;
         private readonly ToolStripMenuItem _settingsItem;
@@ -39,6 +42,7 @@ namespace TappoHelper
         {
             _config = config;
             _config.Normalize();
+            Theme.SetTheme(_config.ui_theme);
 
             _marshal = new Control();
             IntPtr forceHandle = _marshal.Handle;
@@ -90,6 +94,15 @@ namespace TappoHelper
             _pauseItem.Checked = _config.pause_while_typing;
             _pauseItem.Click += delegate { TogglePauseWhileTyping(); };
 
+            _themeTappoItem = new ToolStripMenuItem("旧版 · Tappo 暖棕");
+            _themeTappoItem.Click += delegate { SwitchTheme(UiTheme.Tappo); };
+            _themePhrolovaItem = new ToolStripMenuItem("新版 · 弗洛洛 彼岸花");
+            _themePhrolovaItem.Click += delegate { SwitchTheme(UiTheme.Phrolova); };
+            _themeItem = new ToolStripMenuItem("界面风格");
+            _themeItem.DropDownItems.Add(_themeTappoItem);
+            _themeItem.DropDownItems.Add(_themePhrolovaItem);
+            _themeItem.DropDownOpening += delegate { RefreshThemeChecks(); };
+
 
             _checkNowItem = new ToolStripMenuItem("立即检测宝箱");
             _checkNowItem.Click += delegate { StartChestCheck(true); };
@@ -114,6 +127,7 @@ namespace TappoHelper
             _menu.Items.Add(_f15Item);
             _menu.Items.Add(_f15SpeedItem);
             _menu.Items.Add(_pauseItem);
+            _menu.Items.Add(_themeItem);
             _menu.Items.Add(_checkNowItem);
             _menu.Items.Add(_repairItem);
             _menu.Items.Add(new ToolStripSeparator());
@@ -135,6 +149,7 @@ namespace TappoHelper
 
             ApplyTimers();
             RefreshTrayText();
+            RefreshThemeChecks();
 
             ThreadPool.QueueUserWorkItem(delegate(object state) { InitSequence(); });
 
@@ -148,6 +163,27 @@ namespace TappoHelper
         }
 
         // ---------------- startup ----------------
+
+        private void SwitchTheme(UiTheme theme)
+        {
+            if (Theme.Current == theme) return;
+            Theme.SetTheme(theme);
+            _config.ui_theme = Theme.ThemeId;
+            _config.Save();
+            _menu.BackColor = Theme.MenuBg;
+            _menu.ForeColor = Theme.Text;
+            RefreshThemeChecks();
+            RefreshTrayText();
+            SetStatus(Theme.IsPhrolova ? "界面风格：弗洛洛 · 彼岸花" : "界面风格：Tappo · 暖棕");
+            Log.Info("界面风格切换: " + (Theme.IsPhrolova ? "phrolova" : "tappo"));
+        }
+
+        private void RefreshThemeChecks()
+        {
+            if (_themeTappoItem == null || _themePhrolovaItem == null) return;
+            _themeTappoItem.Checked = !Theme.IsPhrolova;
+            _themePhrolovaItem.Checked = Theme.IsPhrolova;
+        }
 
         private void InitSequence()
         {
@@ -286,8 +322,13 @@ namespace TappoHelper
                 DialogResult r = form.ShowDialog();
                 if (r != DialogResult.OK) return;
                 _config.Save();
+                Theme.SetTheme(_config.ui_theme);
+                _menu.BackColor = Theme.MenuBg;
+                _menu.ForeColor = Theme.Text;
                 _f15Item.Checked = _config.f15_enabled;
                 _pauseItem.Checked = _config.pause_while_typing;
+                RefreshThemeChecks();
+                _menu.Refresh();
                 ApplyTimers();
                 RefreshTrayText();
                 Log.Info("设置已保存: F15=" + _config.f15_enabled + " 间隔=" + _config.f15_interval_ms

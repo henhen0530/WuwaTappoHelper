@@ -399,8 +399,9 @@ namespace TappoHelper
                 error = "未找到 WuwaTappo.exe，请在设置里手动指定安装路径";
                 return 0;
             }
-            if (string.IsNullOrEmpty(_config.tappo_exe_path))
+            if (string.IsNullOrEmpty(_config.tappo_exe_path) || !File.Exists(_config.tappo_exe_path))
             {
+                // 配置里的路径为空或已失效（换了设备 / Tappo 换了安装位置）时，保存自动探测到的路径
                 _config.tappo_exe_path = exe;
                 _config.Save();
             }

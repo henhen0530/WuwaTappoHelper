@@ -5,12 +5,18 @@ using System.Windows.Forms;
 
 namespace TappoHelper
 {
+    /// <summary>Controls that need to re-read the palette when the UI theme is switched.</summary>
+    internal interface IThemeAware
+    {
+        void ApplyTheme();
+    }
+
     /// <summary>
     /// Base control for the Tappo-styled settings window.
     /// Every control paints a solid background (matching the flat surface behind it),
     /// so we never rely on fake transparency (which caused paint leftovers).
     /// </summary>
-    internal class FancyControl : Control
+    internal class FancyControl : Control, IThemeAware
     {
         public FancyControl()
         {
@@ -19,6 +25,12 @@ namespace TappoHelper
                      ControlStyles.UserPaint |
                      ControlStyles.ResizeRedraw, true);
             DoubleBuffered = true;
+        }
+
+        public virtual void ApplyTheme()
+        {
+            BackColor = Theme.Card;
+            Invalidate();
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
@@ -36,7 +48,7 @@ namespace TappoHelper
         }
     }
 
-    /// <summary>Rounded amber button. Primary = gold gradient with brown text; Secondary = pale cream.</summary>
+    /// <summary>Rounded button. Primary = accent gradient; Secondary = pale surface.</summary>
     internal class RoundedButton : FancyControl
     {
         private bool _hover;
@@ -97,24 +109,24 @@ namespace TappoHelper
             if (_primary)
             {
                 Color top = _pressed ? Theme.AmberDark : (_hover ? Theme.AmberLight : Theme.Amber);
-                Color bottom = _pressed ? Color.FromArgb(255, 202, 128, 34) : (_hover ? Theme.AmberDark : Color.FromArgb(255, 231, 168, 66));
+                Color bottom = _pressed ? Theme.AmberDark : (_hover ? Theme.AmberDark : Theme.ButtonFaceBottom);
                 using (GraphicsPath path = Theme.Rounded(face, 12))
                 using (LinearGradientBrush br = Theme.Gradient(face, top, bottom))
                     g.FillPath(br, path);
                 using (GraphicsPath path = Theme.Rounded(face, 12))
-                using (Pen pen = new Pen(Color.FromArgb(120, 255, 255, 255)))
+                using (Pen pen = new Pen(Theme.ButtonEdge))
                     g.DrawPath(pen, path);
                 TextRenderer.DrawText(g, Text, Font, face, Theme.Brown,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             }
             else
             {
-                Color fill = _hover ? Color.FromArgb(255, 252, 231, 190) : Color.FromArgb(255, 251, 238, 208);
+                Color fill = _hover ? Theme.SecondaryBgHover : Theme.SecondaryBg;
                 using (GraphicsPath path = Theme.Rounded(face, 12))
                 using (SolidBrush br = new SolidBrush(fill))
                     g.FillPath(br, path);
                 using (GraphicsPath path = Theme.Rounded(face, 12))
-                using (Pen pen = new Pen(_hover ? Theme.Amber : Theme.CardBorder))
+                using (Pen pen = new Pen(_hover ? Theme.Amber : Theme.SecondaryEdge))
                     g.DrawPath(pen, path);
                 TextRenderer.DrawText(g, Text, Font, face, Theme.Brown,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
@@ -122,13 +134,13 @@ namespace TappoHelper
             if (Focused)
             {
                 using (GraphicsPath fp = Theme.Rounded(new Rectangle(2, 2, Width - 5, Height - 5), 10))
-                using (Pen pen = new Pen(Color.FromArgb(200, 196, 128, 40), 1.6f))
+                using (Pen pen = new Pen(Theme.FocusRing, 1.6f))
                     g.DrawPath(pen, fp);
             }
         }
     }
 
-    /// <summary>Warm amber toggle switch.</summary>
+    /// <summary>Accent toggle switch (amber for Tappo, crimson for Phrolova).</summary>
     internal class ToggleSwitch : FancyControl
     {
         private bool _checked;
@@ -192,22 +204,22 @@ namespace TappoHelper
                 }
                 else
                 {
-                    using (SolidBrush br = new SolidBrush(_hover ? Color.FromArgb(255, 216, 200, 168) : Theme.ToggleOff))
+                    using (SolidBrush br = new SolidBrush(_hover ? Theme.ToggleOffHover : Theme.ToggleOff))
                         g.FillPath(br, path);
                 }
-                using (Pen pen = new Pen(Color.FromArgb(70, 120, 80, 40)))
+                using (Pen pen = new Pen(Theme.ToggleTrackBorder))
                     g.DrawPath(pen, path);
             }
 
             int knob = h - 8;
             int knobX = _checked ? track.Right - 4 - knob : track.Left + 4;
             Rectangle knobRect = new Rectangle(knobX, track.Top + 4, knob, knob);
-            using (SolidBrush br = new SolidBrush(Color.FromArgb(255, 255, 252, 240))) g.FillEllipse(br, knobRect);
-            using (Pen pen = new Pen(Color.FromArgb(60, 120, 80, 40))) g.DrawEllipse(pen, knobRect);
+            using (SolidBrush br = new SolidBrush(Theme.ToggleKnob)) g.FillEllipse(br, knobRect);
+            using (Pen pen = new Pen(Theme.ToggleKnobEdge)) g.DrawEllipse(pen, knobRect);
             if (Focused)
             {
                 using (GraphicsPath fp = Theme.Rounded(new Rectangle(0, (Height - h) / 2 - 2, w + 4, h + 4), (h + 4) / 2))
-                using (Pen fpen = new Pen(Color.FromArgb(190, 196, 128, 40), 1.4f))
+                using (Pen fpen = new Pen(Theme.FocusRing, 1.4f))
                     g.DrawPath(fpen, fp);
             }
         }
@@ -268,17 +280,17 @@ namespace TappoHelper
                 {
                     using (LinearGradientBrush br = Theme.Gradient(rect, Theme.AmberLight, Theme.Amber))
                         g.FillPath(br, path);
-                    using (Pen pen = new Pen(Theme.AmberDeep)) g.DrawPath(pen, path);
+                    using (Pen pen = new Pen(Theme.PillSelectedEdge)) g.DrawPath(pen, path);
                 }
                 else if (_hover)
                 {
-                    using (SolidBrush br = new SolidBrush(Color.FromArgb(255, 253, 238, 205))) g.FillPath(br, path);
-                    using (Pen pen = new Pen(Theme.Amber)) g.DrawPath(pen, path);
+                    using (SolidBrush br = new SolidBrush(Theme.PillHoverBg)) g.FillPath(br, path);
+                    using (Pen pen = new Pen(Theme.PillHoverEdge)) g.DrawPath(pen, path);
                 }
                 else
                 {
-                    using (SolidBrush br = new SolidBrush(Theme.FieldBg)) g.FillPath(br, path);
-                    using (Pen pen = new Pen(Theme.CardBorder)) g.DrawPath(pen, path);
+                    using (SolidBrush br = new SolidBrush(Theme.PillBg)) g.FillPath(br, path);
+                    using (Pen pen = new Pen(Theme.PillBgEdge)) g.DrawPath(pen, path);
                 }
             }
             TextRenderer.DrawText(g, Text, Font, rect, _selected ? Theme.Brown : Theme.BrownSub,
@@ -286,13 +298,13 @@ namespace TappoHelper
             if (Focused)
             {
                 using (GraphicsPath fp = Theme.Rounded(new Rectangle(1, 1, Width - 3, Height - 3), Height / 2))
-                using (Pen pen = new Pen(Color.FromArgb(190, 196, 128, 40), 1.4f))
+                using (Pen pen = new Pen(Theme.FocusRing, 1.4f))
                     g.DrawPath(pen, fp);
             }
         }
     }
 
-    /// <summary>Rounded stepper [ - ] value [ + ] in Tappo colors.</summary>
+    /// <summary>Rounded stepper [ - ] value [ + ].</summary>
     internal class Stepper : FancyControl
     {
         private int _value = 1;
@@ -434,7 +446,7 @@ namespace TappoHelper
                     ? new Rectangle(2, 2, 38, Height - 4)
                     : new Rectangle(Width - 40, 2, 38, Height - 4);
                 using (GraphicsPath hp = Theme.Rounded(hr, 12))
-                using (SolidBrush hb = new SolidBrush(Color.FromArgb(255, 252, 234, 196)))
+                using (SolidBrush hb = new SolidBrush(Theme.PillHoverBg))
                     g.FillPath(hb, hp);
             }
 
@@ -455,13 +467,13 @@ namespace TappoHelper
             if (Focused)
             {
                 using (GraphicsPath fp = Theme.Rounded(new Rectangle(1, 1, Width - 3, Height - 3), 13))
-                using (Pen pen = new Pen(Color.FromArgb(200, 196, 128, 40), 1.6f))
+                using (Pen pen = new Pen(Theme.FocusRing, 1.6f))
                     g.DrawPath(pen, fp);
             }
         }
     }
 
-    /// <summary>Rounded text input in Tappo colors (hosts a borderless TextBox).</summary>
+    /// <summary>Rounded text input (hosts a borderless TextBox).</summary>
     internal class RoundedTextBox : FancyControl
     {
         private readonly TextBox _box;
@@ -482,6 +494,17 @@ namespace TappoHelper
         }
 
         public TextBox InnerTextBox { get { return _box; } }
+
+        public override void ApplyTheme()
+        {
+            BackColor = Theme.Card;
+            if (_box != null)
+            {
+                _box.BackColor = Theme.FieldBg;
+                _box.ForeColor = Theme.Brown;
+            }
+            Invalidate();
+        }
 
         public override string Text
         {

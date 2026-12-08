@@ -4,26 +4,26 @@ using System.Windows.Forms;
 
 namespace TappoHelper
 {
-    /// <summary>Tappo panel colors for the tray context menu (cream + amber + brown).</summary>
+    /// <summary>Tray menu colors, following the current UI theme (Tappo cream / Phrolova dark).</summary>
     internal sealed class PastelColorTable : ProfessionalColorTable
     {
-        public override Color ToolStripDropDownBackground { get { return Color.FromArgb(255, 255, 249, 236); } }
-        public override Color ImageMarginGradientBegin { get { return Color.FromArgb(255, 255, 249, 236); } }
-        public override Color ImageMarginGradientMiddle { get { return Color.FromArgb(255, 255, 249, 236); } }
-        public override Color ImageMarginGradientEnd { get { return Color.FromArgb(255, 255, 249, 236); } }
-        public override Color MenuBorder { get { return Color.FromArgb(255, 224, 203, 159); } }
+        public override Color ToolStripDropDownBackground { get { return Theme.MenuBg; } }
+        public override Color ImageMarginGradientBegin { get { return Theme.MenuBg; } }
+        public override Color ImageMarginGradientMiddle { get { return Theme.MenuBg; } }
+        public override Color ImageMarginGradientEnd { get { return Theme.MenuBg; } }
+        public override Color MenuBorder { get { return Theme.MenuBorder; } }
         public override Color MenuItemBorder { get { return Color.Transparent; } }
-        public override Color MenuItemSelected { get { return Color.FromArgb(255, 250, 231, 188); } }
-        public override Color MenuItemSelectedGradientBegin { get { return Color.FromArgb(255, 250, 231, 188); } }
-        public override Color MenuItemSelectedGradientEnd { get { return Color.FromArgb(255, 250, 231, 188); } }
-        public override Color SeparatorDark { get { return Color.FromArgb(255, 236, 220, 188); } }
-        public override Color SeparatorLight { get { return Color.FromArgb(255, 255, 255, 255); } }
+        public override Color MenuItemSelected { get { return Theme.MenuSelected; } }
+        public override Color MenuItemSelectedGradientBegin { get { return Theme.MenuSelected; } }
+        public override Color MenuItemSelectedGradientEnd { get { return Theme.MenuSelected; } }
+        public override Color SeparatorDark { get { return Theme.MenuSeparator; } }
+        public override Color SeparatorLight { get { return Theme.MenuSeparator; } }
         public override Color CheckBackground { get { return Color.Transparent; } }
-        public override Color CheckSelectedBackground { get { return Color.FromArgb(255, 250, 231, 188); } }
-        public override Color CheckPressedBackground { get { return Color.FromArgb(255, 246, 222, 170); } }
+        public override Color CheckSelectedBackground { get { return Theme.MenuSelected; } }
+        public override Color CheckPressedBackground { get { return Theme.MenuSelected; } }
     }
 
-    /// <summary>Rounded amber-highlight menu renderer matching the Wuwa Tappo panel.</summary>
+    /// <summary>Rounded accent-highlight menu renderer matching the active UI theme.</summary>
     internal sealed class PastelMenuRenderer : ToolStripProfessionalRenderer
     {
         public PastelMenuRenderer() : base(new PastelColorTable())
@@ -33,13 +33,13 @@ namespace TappoHelper
 
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
         {
-            using (SolidBrush brush = new SolidBrush(Color.FromArgb(255, 255, 249, 236)))
+            using (SolidBrush brush = new SolidBrush(Theme.MenuBg))
                 e.Graphics.FillRectangle(brush, e.AffectedBounds);
         }
 
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
         {
-            using (Pen pen = new Pen(Color.FromArgb(255, 224, 203, 159)))
+            using (Pen pen = new Pen(Theme.MenuBorder))
             {
                 Rectangle rect = new Rectangle(0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
                 using (GraphicsPath path = Theme.Rounded(rect, 8))
@@ -52,33 +52,33 @@ namespace TappoHelper
             if (!e.Item.Selected) return;
             Rectangle rect = new Rectangle(3, 1, e.Item.Width - 6, e.Item.Height - 2);
             using (GraphicsPath path = Theme.Rounded(rect, 8))
-            using (SolidBrush brush = new SolidBrush(Color.FromArgb(255, 250, 231, 188)))
+            using (SolidBrush brush = new SolidBrush(Theme.MenuSelected))
                 e.Graphics.FillPath(brush, path);
         }
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            e.TextColor = e.Item.Selected ? Color.FromArgb(255, 158, 100, 30) : Color.FromArgb(255, 107, 68, 35);
+            e.TextColor = e.Item.Selected ? Theme.MenuTextSelected : Theme.MenuText;
             base.OnRenderItemText(e);
         }
 
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
         {
             int y = e.Item.Height / 2;
-            using (Pen pen = new Pen(Color.FromArgb(255, 236, 220, 188)))
+            using (Pen pen = new Pen(Theme.MenuSeparator))
                 e.Graphics.DrawLine(pen, 16, y, e.Item.Width - 16, y);
         }
 
         protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
         {
-            e.ArrowColor = Color.FromArgb(255, 190, 140, 70);
+            e.ArrowColor = Theme.MenuArrow;
             base.OnRenderArrow(e);
         }
 
         protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
         {
             Rectangle r = e.ImageRectangle;
-            using (Pen pen = new Pen(Color.FromArgb(255, 196, 128, 40), 2f))
+            using (Pen pen = new Pen(Theme.MenuCheck, 2f))
             {
                 pen.StartCap = LineCap.Round;
                 pen.EndCap = LineCap.Round;

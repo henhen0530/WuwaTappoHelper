@@ -164,6 +164,32 @@ namespace TappoHelper
         public const int HTCAPTION = 0x0002;
         public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
         public const int DWMWCP_ROUND = 2;
+        public const int DWMWA_BORDER_COLOR = 34;
+
+        /// <summary>DWM sentinel that means "no window border".</summary>
+        public const int DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
+
+        /// <summary>Paints the 1px DWM window border (avoids the light grey outline on dark themes).</summary>
+        public static void SetWindowBorderColor(IntPtr hwnd, System.Drawing.Color color)
+        {
+            try
+            {
+                int colorref = color.R | (color.G << 8) | (color.B << 16);
+                DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref colorref, sizeof(int));
+            }
+            catch { }
+        }
+
+        /// <summary>Removes the DWM window border entirely (no outline around the rounded window).</summary>
+        public static void RemoveWindowBorder(IntPtr hwnd)
+        {
+            try
+            {
+                int none = DWMWA_COLOR_NONE;
+                DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref none, sizeof(int));
+            }
+            catch { }
+        }
 
         /// <summary>Lets the DWM round the corners of a borderless window on Windows 11.</summary>
         public static void TryRoundCorners(IntPtr hwnd)
