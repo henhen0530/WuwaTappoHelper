@@ -1,0 +1,16 @@
+# ---- 构建产物（发布时用 Releases 附件，不提交到仓库） ----
+WuwaTappoHelper.exe
+*.zip
+
+# ---- 运行时数据（含个人路径 / 日志，绝对不要提交） ----
+config.json
+logs/
+*.bak
+*.wuwa-helper.*.bak
+
+# ---- 系统 / 编辑器垃圾 ----
+Thumbs.db
+desktop.ini
+.vs/
+*.user
+*.suo

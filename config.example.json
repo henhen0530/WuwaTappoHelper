@@ -1,0 +1,13 @@
+{
+  "f15_enabled": true,
+  "f15_interval_ms": 1000,
+  "auto_claim_enabled": true,
+  "claim_check_interval_minutes": 1,
+  "debug_port": 9222,
+  "tappo_exe_path": "",
+  "autostart": false,
+  "patch_consent": false,
+  "start_minimized": true,
+  "pause_while_typing": true,
+  "config_version": 2
+}
