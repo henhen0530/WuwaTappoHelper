@@ -209,3 +209,5 @@ if ($code -ne 0) { throw "compile failed, exit code $code" }
 Write-Host ""
 Write-Host "build OK: $outExe"
 Write-Host ("size: {0:N0} bytes" -f (Get-Item $outExe).Length)
+# 确保构建产物处于普通 Medium 完整性级别，避免在受限（低完整性）目录里运行时无法写 Tappo 目录
+try { & icacls $PSScriptRoot /setintegritylevel "(OI)(CI)M" /T /C 2>$null | Out-Null } catch { }

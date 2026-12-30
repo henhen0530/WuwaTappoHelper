@@ -246,5 +246,40 @@ namespace TappoHelper
             GetWindowText(hWnd, sb, sb.Capacity);
             return sb.ToString();
         }
+
+        // ---- process integrity level (diagnostics) ----
+        [DllImport("advapi32.dll", SetLastError = true)] private static extern bool OpenProcessToken(IntPtr h, uint access, out IntPtr tok);
+        [DllImport("advapi32.dll", SetLastError = true)] private static extern bool GetTokenInformation(IntPtr tok, int cls, IntPtr buf, int len, out int ret);
+        [DllImport("advapi32.dll")] private static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
+        [DllImport("advapi32.dll")] private static extern IntPtr GetSidSubAuthority(IntPtr sid, uint idx);
+        [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
+
+        public static string GetCurrentIntegrityLevel()
+        {
+            try
+            {
+                IntPtr h = System.Diagnostics.Process.GetCurrentProcess().Handle;
+                IntPtr tok;
+                if (!OpenProcessToken(h, 0x0008, out tok)) return "Unknown";
+                int len = 0;
+                GetTokenInformation(tok, 25, IntPtr.Zero, 0, out len);
+                if (len <= 0) { CloseHandle(tok); return "Unknown"; }
+                IntPtr buf = Marshal.AllocHGlobal(len);
+                try
+                {
+                    if (!GetTokenInformation(tok, 25, buf, len, out len)) return "Unknown";
+                    IntPtr sid = Marshal.ReadIntPtr(buf);
+                    byte cnt = Marshal.ReadByte(GetSidSubAuthorityCount(sid));
+                    int rid = Marshal.ReadInt32(GetSidSubAuthority(sid, (uint)(cnt - 1)));
+                    if (rid >= 0x4000) return "System";
+                    if (rid >= 0x3000) return "High";
+                    if (rid >= 0x2000) return "Medium";
+                    if (rid >= 0x1000) return "Low";
+                    return "Untrusted";
+                }
+                finally { Marshal.FreeHGlobal(buf); CloseHandle(tok); }
+            }
+            catch { return "Unknown"; }
+        }
     }
 }

@@ -36,8 +36,10 @@ namespace TappoHelper
 
         private volatile bool _claimBusy;
         private volatile bool _synthBusy;
+        private volatile bool _repairBusy;
         private bool _exiting;
         private DateTime _lastUpdateNotice = DateTime.MinValue;
+        private DateTime _lastAutoRepair = DateTime.MinValue;
 
         public TrayApp(AppConfig config, string[] args)
         {
@@ -190,6 +192,10 @@ namespace TappoHelper
             try
             {
                 Log.CleanupOldLogs(Log.DirectoryPath, 7);
+                string integrity = NativeMethods.GetCurrentIntegrityLevel();
+                Log.Info("助手进程完整性级别: " + integrity);
+                if (integrity == "Low" || integrity == "Untrusted")
+                    Log.Warn("助手正以低完整性级别运行（可能位于受限目录），可能无法写入 Tappo 目录；请把助手移到普通目录后重新运行");
                 SetStatus("准备就绪");
                 SetStatus("正在连接 Tappo...");
                 string error;
@@ -442,6 +448,39 @@ namespace TappoHelper
             }
         }
 
+        /// <summary>检测到 Tappo 更新覆盖了补丁后，自动重新打补丁并重启 Tappo。</summary>
+        private void AutoRepairAfterUpdate()
+        {
+            if (_repairBusy) return;
+            _repairBusy = true;
+            try
+            {
+                string error;
+                int port = _tappo.EnsureReady(out error);
+                if (port > 0)
+                {
+                    Log.Info("Tappo 更新已自动适配，重新连接端口 " + port);
+                    SetStatus("Tappo 已更新并自动重新打补丁（端口 " + port + "）");
+                    Balloon("Tappo 更新已自动适配", "已自动重新打补丁并重启 Tappo，宝箱检测已恢复。", ToolTipIcon.Info);
+                    _lastUpdateNotice = DateTime.MinValue;
+                    Thread.Sleep(3000);
+                    StartChestCheck(false);
+                }
+                else
+                {
+                    Log.Warn("Tappo 更新后自动修复失败: " + error);
+                    SetStatus("Tappo 更新后自动修复失败: " + error);
+                    Balloon("Tappo 更新后需要手动修复", error, ToolTipIcon.Warning);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Tappo 更新自动修复异常: " + ex);
+                SetStatus("Tappo 更新自动修复异常: " + ex.Message);
+            }
+            finally { _repairBusy = false; }
+        }
+
         private void StartChestCheck(bool manual)
         {
             if (_claimBusy) return;
@@ -477,13 +516,23 @@ namespace TappoHelper
                         if (patch == PatchState.Unpatched)
                         {
                             Log.Warn("检测到 Tappo 程序未打补丁（可能刚刚更新过），自动领取已暂停");
-                            SetStatus("检测到 Tappo 已更新，需要重新打补丁");
-                            if ((DateTime.Now - _lastUpdateNotice).TotalMinutes > 20)
+                            if (_config.patch_consent && !_repairBusy && (DateTime.Now - _lastAutoRepair).TotalSeconds > 90)
                             {
-                                _lastUpdateNotice = DateTime.Now;
-                                Balloon("Tappo 似乎更新了",
-                                    "自动领取需要重新打补丁：右键托盘 →「修复 / 重启 Tappo 连接」；或退出后重新打开助手即可自动处理。",
-                                    ToolTipIcon.Warning);
+                                _lastAutoRepair = DateTime.Now;
+                                Log.Info("检测到 Tappo 更新，触发自动重新打补丁");
+                                SetStatus("检测到 Tappo 已更新，正在自动重新打补丁...");
+                                ThreadPool.QueueUserWorkItem(delegate(object state) { AutoRepairAfterUpdate(); });
+                            }
+                            else if (!_repairBusy)
+                            {
+                                SetStatus("检测到 Tappo 已更新，需要重新打补丁");
+                                if ((DateTime.Now - _lastUpdateNotice).TotalMinutes > 5)
+                                {
+                                    _lastUpdateNotice = DateTime.Now;
+                                    Balloon("Tappo 似乎更新了",
+                                        "自动领取需要重新打补丁：右键托盘 →「修复 / 重启 Tappo 连接」；或重新打开助手即可自动处理。",
+                                        ToolTipIcon.Warning);
+                                }
                             }
                         }
                         else

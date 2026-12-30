@@ -439,6 +439,7 @@ namespace TappoHelper
                 {
                     Status("需要重启 Tappo 以应用补丁...");
                     ShutdownTappo(exe);
+                    if (IsTappoRunning(exe)) Log.Warn("关闭 Tappo 未成功，仍尝试继续打补丁...");
                 }
                 string backup = GetBackupPath(exe);
                 try
@@ -452,7 +453,7 @@ namespace TappoHelper
                 string patchError;
                 if (!ApplyPatch(exe, _config.debug_port, out patchError))
                 {
-                    error = patchError;
+                    error = PatchErrorHint(patchError);
                     return 0;
                 }
                 Log.Info("已为 Tappo 写入调试端口补丁: " + _config.debug_port);
@@ -473,7 +474,7 @@ namespace TappoHelper
                 string patchError;
                 if (!ApplyPatch(exe, _config.debug_port, out patchError))
                 {
-                    error = patchError;
+                    error = PatchErrorHint(patchError);
                     return 0;
                 }
                 port = _config.debug_port;
@@ -529,6 +530,16 @@ namespace TappoHelper
             Log.Info("已还原 Tappo 原始程序文件");
             if (wasRunning) StartTappo(exe);
             return true;
+        }
+
+        private static string PatchErrorHint(string error)
+        {
+            if (string.IsNullOrEmpty(error)) return error;
+            if (error.IndexOf("拒绝") >= 0 || error.IndexOf("denied", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return error + "（权限不足：请右键「以管理员身份运行」助手；若仍失败，请把助手复制到普通目录如 D:\\WuwaTappoHelper 后再试，不要在受限沙箱目录里运行）";
+            }
+            return error;
         }
 
         // ---------------- helpers ----------------
